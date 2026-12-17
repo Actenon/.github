@@ -22,6 +22,18 @@ Its developer-facing product is **Airlock**.
 
 Airlock discovers consequential powers from an agent's source code, turns those powers into enforceable authority, shows when authority changes, and controls consequential actions at runtime.
 
+## Try Actenon in 30 seconds
+
+Start with the published, local-only scanner from the root of an agent repository:
+
+```bash
+uvx actenon-scan scan .
+```
+
+It reports consequential capabilities and recognized guards; it does not upload source code or enforce runtime actions. To add a non-blocking scan to pull requests, run `uvx actenon-scan install github` and review the generated workflow before committing it.
+
+**Need runtime enforcement?** Airlock is the developer-facing product, but it is still an unreleased development candidate—not a production release. See its [installation steps and security boundaries](https://github.com/Actenon/actenon-airlock#install) before evaluating it.
+
 ---
 
 ## The problem: the execution gap
