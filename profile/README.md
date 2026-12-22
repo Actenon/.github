@@ -17,7 +17,7 @@ uploads nothing. `uvx` comes with [uv](https://docs.astral.sh/uv/).
 | Layer | Component | What it does |
 |---|---|---|
 | **Threat:** unbounded agent sinks and silent PR drift | Your agent code | A tool the model can call reaches `stripe.Refund.create`, `subprocess.run`, a SQL write or an outbound send with no guard. A later pull request adds another one and nobody reviews it as a permission change. |
-| **Proof:** [`actenon-scan`](https://github.com/Actenon/actenon-scan) | Free CLI, step 1 | `scan` lists each unguarded path with file and line. `chains` flags dangerous combinations. `abom` writes an inventory. `lock --check` fails CI when a pull request adds a capability. Measured run times: 0.25 s on the bundled fixtures, 3.6 s on `modelcontextprotocol/servers`, 46 s on `openai-agents-python`. |
+| **Proof:** [`actenon-scan`](https://github.com/Actenon/actenon-scan) | Free CLI, step 1 | `scan` lists each unguarded path with file and line. `abom` writes an inventory. `lock --check` fails CI when a pull request adds a capability. Measured run times: 0.25 s on the bundled fixtures, 3.6 s on `modelcontextprotocol/servers`, 46 s on `openai-agents-python`. |
 | **Out-of-band enforcement:** [`actenon-airlock`](https://github.com/Actenon/actenon-airlock) Protected Mode | Runtime, step 2 | Runs the agent in a container with no network. A supervisor on the host holds the credentials, allows only approved calls, and writes Ed25519-signed, hash-chained receipts for its decisions. |
 
 ## Step 1: `actenon-scan`
@@ -53,7 +53,7 @@ Most exposed: delete_files_os.py:14  remove()
 9 findings in 6 files (0.25s)
 ```
 
-The command exits 1 when it finds something. `chains`, `abom` and `lock` are shown with their
+The command exits 1 when it finds something. `abom` and `lock` are shown with their
 output in the [scan README](https://github.com/Actenon/actenon-scan#readme). A finding is a path
 with no recognised guard, not a confirmed vulnerability; a clean scan does not prove the code is safe.
 
@@ -79,7 +79,7 @@ Walkthrough with real output: [Airlock README](https://github.com/Actenon/acteno
 
 ## Status
 
-- `actenon-scan` 1.6.0 is on `main`. PyPI has 1.5.0, which has `scan` but not `chains`, `abom` or `lock`.
+- `actenon-scan` 1.6.0 is on `main`. PyPI has 1.5.0, which has `scan` but not `abom` or `lock`.
 - `actenon-airlock` is a development candidate (0.1.0.dev0). It is not on PyPI and has no tagged release.
 - Airlock discovers powers in Python only.
 
