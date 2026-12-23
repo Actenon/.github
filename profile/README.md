@@ -1,8 +1,8 @@
 # Actenon
 
 Finds the AI-agent tools in your code that can move money, delete data, run shell commands or
-send data out with no authorization check on the path. Then runs the agent so that only approved
-external calls leave it, with credentials held outside the agent.
+send data out with no authorization check on the path. Then puts a proxy between the agent and its
+tools that allows only approved calls.
 
 ```bash
 export ACTENON_SCAN="actenon-scan[all] @ git+https://github.com/Actenon/actenon-scan@9e65facabf80b26f12afbff2ce5d3af0bdda53d5"
@@ -18,7 +18,7 @@ uploads nothing. `uvx` comes with [uv](https://docs.astral.sh/uv/).
 |---|---|---|
 | **Threat:** unbounded agent sinks and silent PR drift | Your agent code | A tool the model can call reaches `stripe.Refund.create`, `subprocess.run`, a SQL write or an outbound send with no guard. A later pull request adds another one and nobody reviews it as a permission change. |
 | **Proof:** [`actenon-scan`](https://github.com/Actenon/actenon-scan) | Free CLI, step 1 | `scan` lists each unguarded path with file and line. `abom` writes an inventory. `lock --check` fails CI when a pull request adds a capability. Measured run times: 0.25 s on the bundled fixtures, 3.6 s on `modelcontextprotocol/servers`, 46 s on `openai-agents-python`. |
-| **Out-of-band enforcement:** [`actenon-airlock`](https://github.com/Actenon/actenon-airlock) Protected Mode | Runtime, step 2 | Runs the agent in a container with no network. A supervisor on the host holds the credentials, allows only approved calls, and writes Ed25519-signed, hash-chained receipts for its decisions. |
+| **Out-of-band enforcement:** [`airlockd`](https://github.com/Actenon/actenon-airlock) | One binary, step 2 | An MCP and HTTP proxy between the agent and its tools. It allows only the calls in its policy, adds credentials from its own vault, and writes Ed25519-signed, hash-chained receipts for its decisions. |
 
 ## Step 1: `actenon-scan`
 
@@ -57,47 +57,36 @@ The command exits 1 when it finds something. `abom` and `lock` are shown with th
 output in the [scan README](https://github.com/Actenon/actenon-scan#readme). A finding is a path
 with no recognised guard, not a confirmed vulnerability; a clean scan does not prove the code is safe.
 
-## Step 2: `actenon-airlock` Protected Mode
+## Step 2: `airlockd`
 
-```bash
-python3 -m venv .venv && . .venv/bin/activate
-python -m pip install "git+https://github.com/Actenon/actenon-airlock.git@eedf4928c46953dec1d1ac404ad6526ffb3b205e"
-airlock doctor
-```
+[`airlockd`](https://github.com/Actenon/actenon-airlock#install) is one binary between your agent and its tools:
+`airlockd shadow` records which powers the agent uses and blocks nothing; `airlockd enforce` allows only those and
+signs a receipt for each decision; `airlockd brake pull` stops everything. It contains an agent only if the agent runs
+[as another user with no network of its own](https://github.com/Actenon/actenon-airlock/blob/main/daemon/ARCHITECTURE_THREAT_MODEL.md).
 
-Airlock has two modes, and only Protected Mode is a security boundary:
-
-- **Protected Mode** (`airlock run --protected`): the agent runs in a Docker container with no
-  network, a read-only root and no Linux capabilities. Its only route out is a socket to a
-  supervisor on the host. The supervisor keeps the credentials and allows text inference to an
-  approved model and reviewed GitHub file creation. All other outbound HTTP is denied.
-- **Local Mode** (`airlock run`): Python hooks inside the agent's own process. Use it for development
-  and for reviewing approvals. It does not stop a compromised or deceptive model, because code in the
-  same interpreter can bypass the hooks.
-
-Walkthrough with real output: [Airlock README](https://github.com/Actenon/actenon-airlock#readme).
+The earlier [Python package](https://github.com/Actenon/actenon-airlock#python-package-legacy) is legacy; `airlockd` does not need it.
 
 ## Status
 
 - `actenon-scan` 1.6.0 is on `main`. PyPI has 1.5.0, which has `scan` but not `abom` or `lock`.
-- `actenon-airlock` is a development candidate (0.1.0.dev0). It is not on PyPI and has no tagged release.
-- Airlock discovers powers in Python only.
+- `airlockd` 0.1.0 is [released](https://github.com/Actenon/actenon-airlock/releases/tag/airlockd-v0.1.0) for macOS
+  (Apple silicon) and Linux (x86-64, ARM64).
 
 <details>
 <summary><strong>Internal Architecture & Protocol Specs</strong></summary>
 
 <br>
 
-These repositories are layers that Airlock uses. You do not need them to run step 1 or step 2.
+These repositories are layers that the legacy Python package uses. You do not need them to run step 1 or step 2.
 
 | Repository | Role |
 |---|---|
-| [`actenon-permit`](https://github.com/Actenon/actenon-permit) | Grant, policy and credential-broker library. Airlock turns approved powers into Permit grants and asks Permit for each decision. |
+| [`actenon-permit`](https://github.com/Actenon/actenon-permit) | Grant, policy and credential-broker library. The Python package turns approved powers into Permit grants and asks Permit for each decision. |
 | [`actenon-kernel`](https://github.com/Actenon/actenon-kernel) | Verifies, before a side effect, that the proof presented matches the exact action, target and parameters, and that it has not been used before. |
 | [`actenon-protocol`](https://github.com/Actenon/actenon-protocol) | Wire formats for proofs, receipts and refusals, with conformance vectors in [`conformance/`](https://github.com/Actenon/actenon-protocol/tree/main/conformance). |
 | [`sdk-go`](https://github.com/Actenon/sdk-go), [`sdk-rust`](https://github.com/Actenon/sdk-rust) | Proof verification for protected endpoints written in Go or Rust. |
 
-Request path in Protected Mode:
+Request path in the Python package's Protected Mode:
 
 ```text
 agent (container, no network)
